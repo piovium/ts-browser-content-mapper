@@ -1,8 +1,21 @@
-// @ts-check
 import { readFileSync, readdirSync } from "node:fs";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { createLanguageServer } from "ts-browser-content-mapper";
+import type { RequestMessage, ResponseMessage } from "vscode-jsonrpc";
+import type {
+  CompletionList,
+  ConfigurationParams,
+  FullDocumentDiagnosticReport,
+  InitializeResult,
+  Location,
+  LocationLink,
+  MarkupContent,
+  Position,
+} from "vscode-languageclient/browser";
+import {
+  createLanguageServer,
+  type ContentMapper,
+} from "ts-browser-content-mapper";
 import { declarations, frameworks } from "../example/declarations.mjs";
 
 const wasm = await WebAssembly.compile(
@@ -12,53 +25,53 @@ const wasm = await WebAssembly.compile(
 );
 const rootUri = "file:///workspace";
 
-/** @import {CompletionList, Diagnostic, Location, LocationLink} from 'vscode-languageclient/browser' */
-/** @import {ContentMapper} from 'ts-browser-content-mapper' */
-/**
- * @param {import('node:test').TestContext} t
- * @param {Record<string, string>} files
- * @param {ContentMapper} mapper
- */
-async function connect(t, files, mapper) {
+interface DocumentResults {
+  diagnostic: FullDocumentDiagnosticReport;
+  completion: CompletionList;
+  hover: { contents: MarkupContent };
+  definition: (Location | LocationLink)[];
+}
+
+async function connect(
+  t: TestContext,
+  files: Record<string, string>,
+  mapper: ContentMapper,
+) {
   let id = 0;
-  const pending = new Map();
+  const pending = new Map<number, PromiseWithResolvers<unknown>>();
   const server = await createLanguageServer({
     files,
     wasm,
     mappers: [mapper],
-    postMessage({ id, method, params, result, error }) {
-      if (id == null) return;
-      if (method) {
+    postMessage(message) {
+      const rpc = message as RequestMessage | ResponseMessage;
+      if (rpc.id == null) return;
+      if ("method" in rpc) {
         const result =
-          method === "workspace/configuration"
-            ? params.items.map(() => null)
+          rpc.method === "workspace/configuration"
+            ? (rpc.params as ConfigurationParams).items.map(() => null)
             : null;
-        server.send({ jsonrpc: "2.0", id, result });
-      } else {
-        const p = pending.get(id);
-        pending.delete(id);
-        if (error) p.reject(new Error(error.message));
-        else p.resolve(result);
+        server.send({ jsonrpc: "2.0", id: rpc.id, result });
+        return;
       }
+      assert.ok(typeof rpc.id === "number");
+      const p = pending.get(rpc.id);
+      assert.ok(p, "Unexpected LSP response ID " + rpc.id);
+      pending.delete(rpc.id);
+      if (rpc.error) p.reject(new Error(rpc.error.message));
+      else p.resolve(rpc.result);
     },
   });
   t.after(() => server.dispose());
-  /**
-   * @param {string} method
-   * @param {unknown} [params]
-   */
-  const notify = (method, params) =>
+  const notify = (method: string, params?: unknown) =>
     server.send({ jsonrpc: "2.0", method, params });
-  /**
-   * @param {string} method
-   * @param {unknown} [params]
-   */
-  const request = (method, params) =>
-    new Promise((resolve, reject) => {
-      pending.set(++id, { resolve, reject });
-      server.send({ jsonrpc: "2.0", method, params, id });
-    });
-  const init = await request("initialize", {
+  function request<T = unknown>(method: string, params?: unknown) {
+    const response = Promise.withResolvers<unknown>();
+    pending.set(++id, response);
+    server.send({ jsonrpc: "2.0", method, params, id });
+    return response.promise as Promise<T>;
+  }
+  const init = await request<InitializeResult>("initialize", {
     rootUri,
     processId: null,
     initializationOptions: { runExternalCode: true },
@@ -98,28 +111,27 @@ for (const lang of frameworks) {
         end: { line, character: position.character + 5 },
       };
       const textDocument = { uri };
-      /**
-       * @param {string} method
-       * @param {typeof position} [pos]
-       */
-      const query = (method, pos) =>
-        request("textDocument/" + method, { textDocument, position: pos });
+      const query = <K extends keyof DocumentResults>(
+        method: K,
+        pos?: Position,
+      ) =>
+        request<DocumentResults[K]>("textDocument/" + method, {
+          textDocument,
+          position: pos,
+        });
       notify("textDocument/didOpen", {
         textDocument: { uri, languageId: lang, text, version: 1 },
       });
-      /** @type {Diagnostic[]} */
       const diagnostics = (await query("diagnostic")).items;
       assert.deepEqual(
         diagnostics.map((d) => [d.code, d.range]),
         [[2339, range]],
         JSON.stringify(diagnostics),
       );
-      /** @type {CompletionList} */
       const completions = await query("completion", position);
       assert.ok(completions.items.some((i) => i.label === "quantity"));
       const product = { line, character: position.character - 4 };
       assert.match((await query("hover", product)).contents.value, /Product/);
-      /** @type {(Location | LocationLink)[]} */
       const locations = await query("definition", product);
       assert.ok(
         locations.some((l) =>
@@ -150,8 +162,7 @@ test(
   { timeout: 10000 },
   async (t) => {
     const text = 'print "hello".missing';
-    /** @type {ContentMapper} */
-    const mapper = {
+    const mapper: ContentMapper = {
       name: "print-content-mapper",
       version: "1.0.0",
       extensions: [".print"],
@@ -189,9 +200,12 @@ test(
     notify("textDocument/didOpen", {
       textDocument: { uri, text, version: 1, languageId: "print" },
     });
-    const { items } = await request("textDocument/diagnostic", {
-      textDocument: { uri },
-    });
+    const { items } = await request<FullDocumentDiagnosticReport>(
+      "textDocument/diagnostic",
+      {
+        textDocument: { uri },
+      },
+    );
     assert.equal(items.length, 1);
     assert.equal(items[0].code, 2339);
     assert.equal(items[0].range.start.character, text.indexOf("missing"));

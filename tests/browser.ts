@@ -1,13 +1,12 @@
-// @ts-check
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, type Browser } from "playwright";
 import { preview } from "vite";
 
 const server = await preview({
   root: "example",
   preview: { host: "127.0.0.1", port: 0 },
 });
-let browser;
+let browser: Browser | undefined;
 try {
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
@@ -16,10 +15,8 @@ try {
     viewport: { width: 1336, height: 860 },
   });
   page.setDefaultTimeout(8000);
-  /** @type {string[]} */
-  const errors = [];
-  /** @type {string[]} */
-  const requests = [];
+  const errors: string[] = [];
+  const requests: string[] = [];
   page.on("pageerror", (error) => {
     console.error(error.message);
     errors.push(error.message);
@@ -44,8 +41,7 @@ try {
   );
   await page.waitForLoadState("networkidle");
   await page.context().setOffline(true);
-  /** @param {string | RegExp} name */
-  const button = (name) => page.getByRole("button", { name });
+  const button = (name: string | RegExp) => page.getByRole("button", { name });
   const problem = page.locator(".issue", { hasText: "TS2339" });
   const underline = page.locator(".squiggly-error").first();
   const resolved = page.getByText("No problems in this file.");
