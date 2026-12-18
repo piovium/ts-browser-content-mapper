@@ -21,6 +21,7 @@ import (
 )
 
 type event struct {
+	Closed  bool       `json:"closed,omitempty"`
 	Channel int        `json:"channel"`
 	Package string     `json:"package,omitempty"`
 	Message json.Value `json:"message,omitempty"`
@@ -125,6 +126,8 @@ func browserStart(n uint32) uint32 {
 		go func() {
 			if err := server.Run(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
 				host.queue(event{Error: err.Error()})
+			} else {
+				host.queue(event{Closed: true})
 			}
 		}()
 		return statusOK

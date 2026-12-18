@@ -78,3 +78,37 @@ for (const lang of ['vue', 'mdx', 'svelte']) {
     assert.throws(() => server.send({}), /disposed/)
   })
 }
+
+test('async third-party mapper translates diagnostics after a DSL prefix', { timeout: 10000 }, async t => {
+  const text = 'print "hello".missing'
+  const mapper = {
+    name: 'print-content-mapper', version: '1.0.0', extensions: ['.print'],
+    create: () => ({
+      initialize: () => ({ positionEncoding: 'utf-16', diagnosticSource: 'print' }),
+      openProject: () => ({}),
+      closeProject() {},
+      async transform({ content }) {
+        await new Promise(resolve => setTimeout(resolve, 5))
+        const expr = content.slice(6)
+        return { text: expr, extension: '.ts', mappings: [[0, expr.length, 6, expr.length, 0]] }
+      },
+    }),
+  }
+  const { request, notify } = await connect(t, {
+    'tsconfig.json': JSON.stringify({ contentMappers: [{ package: mapper.name, extensions: mapper.extensions }] }),
+    'demo.print': text,
+  }, mapper)
+  const uri = rootUri + '/demo.print'
+  notify('textDocument/didOpen', { textDocument: { uri, text, version: 1, languageId: 'print' } })
+  const { items } = await request('textDocument/diagnostic', { textDocument: { uri } })
+  assert.equal(items.length, 1)
+  assert.equal(items[0].code, 2339)
+  assert.equal(items[0].range.start.character, text.indexOf('missing'))
+})
+
+test('rejects duplicate mappers and non-normalized file names', async () => {
+  const options = { wasm, files: {}, mappers: [], postMessage() {} }
+  const { default: mapper } = await import('ts-browser-content-mapper/mdx')
+  await assert.rejects(createLanguageServer({ ...options, mappers: [mapper, mapper] }), /Duplicate/)
+  await assert.rejects(createLanguageServer({ ...options, files: { '../escape': '' } }), /POSIX/)
+})

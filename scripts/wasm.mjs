@@ -9,6 +9,9 @@ const sha = '4709b1efcd0669f0d4d5e1b6ee6e731173e32e7698058ba2e1553086f8a1058b'
 const archive = '.cache/tsgo.tgz'
 const source = '.cache/typescript-go-' + revision
 const output = resolve('dist/tsc.wasm')
+// Go may reuse an existing output by build ID. Keep its raw reactor intact
+// so successive builds always rename the original _initialize export.
+const reactor = resolve('.cache/reactor.wasm')
 mkdirSync('.cache', { recursive: true })
 mkdirSync('dist', { recursive: true })
 if (!existsSync(archive)) {
@@ -23,14 +26,14 @@ if (!existsSync(source + '/NOTICE.txt')) {
 copyFileSync(source + '/NOTICE.txt', 'dist/NOTICE.txt')
 copyFileSync('native/browser.go', source + '/tsc/cmd/tsc/browser_wasip1.go')
 copyFileSync('native/files.go', source + '/tsc/internal/api/wasmreactor/files_wasip1.go')
-execFileSync('go', ['build', '-trimpath', '-buildmode=c-shared', '-ldflags=-s -w', '-o', output, './cmd/tsc'], {
+execFileSync('go', ['build', '-trimpath', '-buildmode=c-shared', '-ldflags=-s -w', '-o', reactor, './cmd/tsc'], {
   cwd: source + '/tsc', stdio: 'inherit',
   env: { ...process.env, GOWORK: 'off', GOOS: 'wasip1', GOARCH: 'wasm' }
 })
 
 // typescript/wasm expects typescript_initialize. Rename Go's reactor export
 // without linking a second CLI entry point or re-encoding the code section.
-const wasm = readFileSync(output)
+const wasm = readFileSync(reactor)
 let cursor = 8
 function readSize() {
   let n = 0, shift = 0, byte

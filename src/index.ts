@@ -1,19 +1,12 @@
 import { API } from 'typescript/sync'
 import { instantiateWasm, WasmTransport, type WasmReactorExports } from 'typescript/wasm'
+import type { MapperConnection } from './protocol.js'
+export type * from './protocol.js'
 
 export interface MapperHost {
   cwd: string
   api: API
   readFile(path: string): string | undefined
-}
-
-/** One instance per JSON-RPC connection. Positions are UTF-16 by default. */
-export interface MapperConnection {
-  initialize(params: any): unknown
-  openProject(params: any): unknown
-  transform(params: { projectHandle: string, fileName: string, content: string }): unknown
-  closeProject(params: { projectHandle: string }): unknown
-  dispose?(): void
 }
 
 export interface ContentMapper {
@@ -55,10 +48,11 @@ interface Reactor extends WasmReactorExports {
   browser_poll(): number
 }
 
-interface Event {
+interface BridgeEvent {
   channel: number
   package?: string
   message?: { id?: string | number, method: string, params: any }
+  closed?: boolean
   error?: string
 }
 
@@ -97,6 +91,7 @@ export async function createLanguageServer(options: ServerOptions): Promise<Lang
   let disposed = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let polling = false
+  let delay = 0
 
   function write(text: string) {
     const bytes = encoder.encode(text)
@@ -115,10 +110,11 @@ export async function createLanguageServer(options: ServerOptions): Promise<Lang
   function send(message: unknown, channel = 0) {
     if (disposed) throw new Error('Language server disposed')
     check(wasm.browser_send(write(JSON.stringify(message)), channel))
+    delay = 0
     poll()
   }
 
-  async function dispatch({ channel, message, package: name }: Event) {
+  async function dispatch({ channel, message, package: name }: BridgeEvent) {
     if (!message) {
       connections.get(channel)?.dispose?.()
       connections.delete(channel)
@@ -140,7 +136,7 @@ export async function createLanguageServer(options: ServerOptions): Promise<Lang
       const result = await mapper[method](params)
       response = { jsonrpc: '2.0', id, result: result ?? null }
     } catch (error) {
-      options.onMapperError?.(name!, method, error)
+      options.onMapperError?.(name ?? '', method, error)
       response = { jsonrpc: '2.0', id, error: { code: -32603, message: String(error) } }
     }
     if (!disposed && id !== undefined) send(response, channel)
@@ -165,15 +161,17 @@ export async function createLanguageServer(options: ServerOptions): Promise<Lang
     clearTimeout(timer)
     try {
       check(wasm.browser_poll())
-      const events: Event[] = wasm.response_len() ? JSON.parse(read()) : []
+      const events: BridgeEvent[] = wasm.response_len() ? JSON.parse(read()) : []
       for (const event of events) {
+        if (event.closed) return dispose()
         if (event.error) throw new Error(event.error)
         if (event.channel) void dispatch(event).catch(fatal)
         else options.postMessage(event.message)
       }
       // WASI reactor timers (diagnostic debounce, cancellation) need periodic
       // yields even when the client has no further input.
-      if (!disposed) timer = setTimeout(poll, events.length ? 0 : 30)
+      delay = events.length ? 0 : Math.min(250, 2 * delay + 8)
+      if (!disposed) timer = setTimeout(poll, delay)
     } catch (error) {
       fatal(error)
     } finally {
@@ -204,6 +202,7 @@ export async function createLanguageServer(options: ServerOptions): Promise<Lang
   return {
     send: message => send(message),
     updateFiles(changes) {
+      if (disposed) throw new Error('Language server disposed')
       const events = Object.entries(changes).map(([path, content]) => {
         const full = absolute(cwd, path)
         const uri = 'file://' + full.split('/').map(encodeURIComponent).join('/')
