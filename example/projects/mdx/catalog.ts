@@ -1,15 +1,15 @@
 export interface Product {
-  title: string
-  description: string
-  price: number
-  currency: string
-  quantity: number
+  title: string;
+  description: string;
+  price: number;
+  currency: string;
+  quantity: number;
 }
 
 export const product: Product = {
-  title: 'Studio headphones',
-  description: 'Over-ear, noise cancelling',
+  title: "Studio headphones",
+  description: "Over-ear, noise cancelling",
   price: 249,
-  currency: 'USD',
+  currency: "USD",
   quantity: 12,
-}
+};

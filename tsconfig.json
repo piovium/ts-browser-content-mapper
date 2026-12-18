@@ -1,15 +1,15 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
+    "target": "ESNext",
     "module": "NodeNext",
-    "lib": ["ES2022", "WebWorker"],
-    "rootDir": "src",
-    "outDir": "dist",
-    "types": [],
+    "types": ["node"],
     "strict": true,
-    "declaration": true,
     "skipLibCheck": true,
-    "noEmitOnError": true
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
   },
-  "include": ["src"]
+  "include": ["src", "scripts", "adapters", "tests", "example/declarations.mjs"]
 }

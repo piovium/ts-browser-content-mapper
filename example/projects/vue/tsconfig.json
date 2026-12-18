@@ -10,13 +10,8 @@
   "contentMappers": [
     {
       "package": "@vue/content-mapper",
-      "extensions": [
-        ".vue"
-      ]
+      "extensions": [".vue"]
     }
   ],
-  "include": [
-    "*.ts",
-    "*.vue"
-  ]
+  "include": ["*.ts", "*.vue"]
 }

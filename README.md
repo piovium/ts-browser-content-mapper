@@ -4,7 +4,7 @@
 
 ## 运行示例
 
-从源码构建需要 Node 22.12+、pnpm 11、Go 1.27（或允许自动下载工具链的 Go）、curl 和 tar。首次构建会下载并校验 TypeScript 源码及 Go 依赖。使用已打包的 npm 文件时无需 Go。
+从源码构建需要 Node 26、pnpm 11、Go 1.27（或允许自动下载工具链的 Go）、curl 和 tar。首次构建会下载并校验 TypeScript 源码及 Go 依赖。使用已打包的 npm 文件时无需 Go。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -22,6 +22,9 @@ pnpm dev
 pnpm test                   # WASI + LSP 集成测试，需要先 build
 pnpm exec playwright install chromium
 pnpm test:browser           # 构建静态示例，启动本地预览，断网测试三个项目
+pnpm typecheck              # 检查源码、脚本、JS 和示例，需要先 build
+pnpm format                 # 使用默认 Prettier 格式化项目
+pnpm format:check           # 检查格式，不写入文件
 pnpm check                  # 从构建到浏览器测试
 pnpm pack                   # 生成 .tgz，不执行发布
 ```
@@ -34,22 +37,22 @@ pnpm pack                   # 生成 .tgz，不执行发布
 
 ```ts
 // language.worker.ts
-import { createLanguageServer } from 'ts-browser-content-mapper'
-import wasm from 'ts-browser-content-mapper/tsc.wasm?url'
-import vue from 'ts-browser-content-mapper/vue'
-import mdx from 'ts-browser-content-mapper/mdx'
-import svelte from 'ts-browser-content-mapper/svelte'
-import files from './workspace.json'
+import { createLanguageServer } from "ts-browser-content-mapper";
+import wasm from "ts-browser-content-mapper/tsc.wasm?url";
+import vue from "ts-browser-content-mapper/vue";
+import mdx from "ts-browser-content-mapper/mdx";
+import svelte from "ts-browser-content-mapper/svelte";
+import files from "./workspace.json";
 
 const server = createLanguageServer({
   wasm,
-  cwd: '/workspace',
+  cwd: "/workspace",
   files,
   mappers: [vue, mdx, svelte],
-  postMessage: message => self.postMessage(message),
+  postMessage: (message) => self.postMessage(message),
   onMapperError: (name, method, error) => console.error(name, method, error),
-})
-self.onmessage = async ({ data }) => (await server).send(data)
+});
+self.onmessage = async ({ data }) => (await server).send(data);
 ```
 
 `files` 是路径到文本的映射。可以传入相对 cwd 的路径或绝对 POSIX 路径。键名使用普通文件路径，LSP 文档使用对应的 `file:///` URI。下面是单个 Vue 项目的最小结构，实际使用时还要提供 Vue 及其依赖的声明文件和 package.json。
@@ -69,26 +72,26 @@ self.onmessage = async ({ data }) => (await server).send(data)
 
 ```ts
 const client = new MonacoLanguageClient({
-  name: 'TypeScript WASI',
+  name: "TypeScript WASI",
   clientOptions: {
-    documentSelector: ['vue', 'mdx', 'svelte', 'typescript'],
+    documentSelector: ["vue", "mdx", "svelte", "typescript"],
     initializationOptions: { runExternalCode: true },
   },
   messageTransports: {
     reader: new BrowserMessageReader(worker),
     writer: new BrowserMessageWriter(worker),
   },
-})
+});
 // 静态 selector 已覆盖所有扩展，避免重复注册导致一次编辑被同步两次。
 client.registerFeature({
   fillClientCapabilities(caps) {
-    caps.textDocument!.synchronization!.dynamicRegistration = false
+    caps.textDocument!.synchronization!.dynamicRegistration = false;
   },
   initialize() {},
   clear() {},
-  getState: () => ({ kind: 'static' }),
-})
-await client.start()
+  getState: () => ({ kind: "static" }),
+});
+await client.start();
 ```
 
 - `wasm` 接受 URL 字符串、URL 对象或可跨会话复用的 WebAssembly.Module。请使用本包的 `tsc.wasm`。
@@ -102,23 +105,30 @@ await client.start()
 导出符合 `ContentMapper` 的对象，把它加入 `mappers`，并在项目的顶层 `contentMappers` 配置中填写对应包名与扩展名。下面的例子把以 `print ` 开头的单行表达式映射成 TypeScript。
 
 ```ts
-import type { ContentMapper } from 'ts-browser-content-mapper'
+import type { ContentMapper } from "ts-browser-content-mapper";
 
 const print: ContentMapper = {
-  name: 'print-content-mapper',
-  version: '1.0.0',
-  extensions: ['.print'],
+  name: "print-content-mapper",
+  version: "1.0.0",
+  extensions: [".print"],
   create: () => ({
-    initialize: () => ({ positionEncoding: 'utf-16', diagnosticSource: 'print' }),
+    initialize: () => ({
+      positionEncoding: "utf-16",
+      diagnosticSource: "print",
+    }),
     openProject: () => ({}),
     closeProject() {},
     transform({ content }) {
-      const start = content.startsWith('print ') ? 6 : 0
-      const text = content.slice(start)
-      return { text, extension: '.ts', mappings: [[0, text.length, start, text.length, 0]] }
+      const start = content.startsWith("print ") ? 6 : 0;
+      const text = content.slice(start);
+      return {
+        text,
+        extension: ".ts",
+        mappings: [[0, text.length, start, text.length, 0]],
+      };
     },
   }),
-}
+};
 ```
 
 每条 Mapper 连接有自己的实例，使用 `projectHandle` 区分项目。四个协议方法均可异步返回。`create(host)` 可使用 `host.readFile` 和共享的 TypeScript 7.1 `host.api`，请释放自己创建的 AST 租约，保留 API 的生命周期给宿主。映射中的 0 表示逐字相同的片段，位置顺序为虚拟起点、虚拟长度、原文起点、原文长度、种类、可选功能位。完整规则见 [TypeScript Content Mapper 协议](https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html)。
@@ -126,15 +136,15 @@ const print: ContentMapper = {
 ## 实现与边界
 
 - 从 TypeScript 7.1.2 的 [gitHead](https://github.com/microsoft/typescript-go/tree/715a8bf8d11b6ffac48be74167ea8caefa09e7a7) 构建 `GOOS=wasip1 GOARCH=wasm` reactor。上游 WASI 入口未实现 LSP 子进程启动。本包增加内存消息通道、共享文件系统访问和初始化导出名适配，使用上游 LSP 服务、Content Mapper 主机、位置映射和类型检查器。版本与 `typescript/wasm` 严格匹配。
-- `scripts/adapters.mjs` 在构建时从锁定版本生成浏览器适配器。Vue 使用官方转换入口与 WASI AST，MDX 调用官方请求实现，Svelte 保留官方服务的请求处理函数与 svelte2tsx 的 TS7 路径。适配器覆盖 Node 的 stdio、模块发现、文件读取与调度逻辑。更新版本时需要重新检查这些内部接口。
+- `scripts/adapters.ts` 在构建时从锁定版本生成浏览器适配器。Vue 使用官方转换入口与 WASI AST，MDX 调用官方请求实现，Svelte 保留官方服务的请求处理函数与 svelte2tsx 的 TS7 路径。适配器覆盖 Node 的 stdio、模块发现、文件读取与调度逻辑。更新版本时需要重新检查这些内部接口。
 - `runExternalCode` 允许 TypeScript 启用 Mapper。WASI 通道只分发至宿主提供的 Mapper，不能执行任意命令。仅注册可信代码。浏览器示例不加载磁盘插件、外部 MDX 插件或可执行的 svelte.config.js。Svelte 使用内置的 Svelte 5 编译器与默认配置。
 - MDX 在 `{product.}` 等未输入完的表达式上可能返回空映射。适配器在这种情况下用等长空格重试官方转换，并在逐字映射中还原句点。其他语法错误仍由官方 Mapper 报告。
 - 此处提供 DSL 内的 TypeScript 语言能力。HTML、CSS、Markdown 专用服务需单独接入。示例的 Monarch 规则仅用于语法着色。
 
-| 入口 | 官方 Mapper | 版本 |
-| --- | --- | --- |
-| `/vue` | `@vue/content-mapper` | 4.0.0-alpha.13 |
-| `/mdx` | `@mdx-js/content-mapper` | 0.1.0 |
-| `/svelte` | `@sveltejs/ts-content-mapper` | 0.2.1 |
+| 入口      | 官方 Mapper                   | 版本           |
+| --------- | ----------------------------- | -------------- |
+| `/vue`    | `@vue/content-mapper`         | 4.0.0-alpha.13 |
+| `/mdx`    | `@mdx-js/content-mapper`      | 0.1.0          |
+| `/svelte` | `@sveltejs/ts-content-mapper` | 0.2.1          |
 
 本项目采用 Apache-2.0。包内附有 `LICENSE`、TypeScript 的 `dist/NOTICE.txt` 和适配器依赖的 `dist/MAPPERS.txt`。

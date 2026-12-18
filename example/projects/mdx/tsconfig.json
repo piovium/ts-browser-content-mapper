@@ -13,13 +13,8 @@
   "contentMappers": [
     {
       "package": "@mdx-js/content-mapper",
-      "extensions": [
-        ".mdx"
-      ]
+      "extensions": [".mdx"]
     }
   ],
-  "include": [
-    "*.ts",
-    "*.mdx"
-  ]
+  "include": ["*.ts", "*.mdx"]
 }
