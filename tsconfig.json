@@ -1,15 +1,8 @@
 {
-  "compilerOptions": {
-    "target": "ESNext",
-    "module": "NodeNext",
-    "types": ["node"],
-    "strict": true,
-    "skipLibCheck": true,
-    "allowJs": true,
-    "checkJs": true,
-    "noEmit": true,
-    "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true
-  },
-  "include": ["src", "scripts", "adapters", "tests", "example/declarations.mjs"]
+  "files": [],
+  "references": [
+    { "path": "./src" },
+    { "path": "./scripts" },
+    { "path": "./example" }
+  ]
 }

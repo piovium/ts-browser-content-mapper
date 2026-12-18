@@ -12,6 +12,8 @@ pnpm build
 pnpm dev
 ```
 
+Rolldown 将 `src` 打包为浏览器 ESM，esbuild 负责三个官方 Content Mapper 的适配器。`src/tsconfig.json` 允许完整的 TypeScript 语法，`tsc` 仅检查类型并生成声明文件。`scripts/tsconfig.json` 对脚本和测试启用 `erasableSyntaxOnly`，可直接用 Node 26 运行。
+
 打开 Vite 打印的地址。Vue、MDX、Svelte 各有独立的项目、tsconfig 和 catalog.ts。示例故意访问不存在的 `product.stock`，触发 TS2339。可尝试以下操作。
 
 1. 在 `product` 上悬停，或用 **Go to definition** 跳到 catalog.ts。
@@ -22,7 +24,7 @@ pnpm dev
 pnpm test                   # WASI + LSP 集成测试，需要先 build
 pnpm exec playwright install chromium
 pnpm test:browser           # 构建静态示例，启动本地预览，断网测试三个项目
-pnpm typecheck              # 检查源码、脚本、JS 和示例，需要先 build
+pnpm typecheck              # 检查源码、脚本、测试、JS 和示例，需要先 build
 pnpm format                 # 使用默认 Prettier 格式化项目
 pnpm format:check           # 检查格式，不写入文件
 pnpm check                  # 从构建到浏览器测试
