@@ -27,6 +27,7 @@
   },
   "scripts": {
     "build": "tsdown --platform=browser src/index.ts && node scripts/wasm.ts && node scripts/adapters.ts",
+    "prepublishOnly": "pnpm build",
     "dev": "vite example",
     "build:example": "vite build example",
     "test": "node --test tests/*.test.ts",
