@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -122,7 +123,7 @@ func browserStart(n uint32) uint32 {
 			Spawn: host.spawn, NpmInstall: getNpmInstall(),
 		})
 		go func() {
-			if err := server.Run(context.Background()); err != nil {
+			if err := server.Run(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
 				host.queue(event{Error: err.Error()})
 			}
 		}()

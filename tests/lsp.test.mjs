@@ -1,0 +1,80 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createLanguageServer } from 'ts-browser-content-mapper'
+import { declarations } from '../example/declarations.mjs'
+
+const wasm = await WebAssembly.compile(readFileSync(new URL(import.meta.resolve('ts-browser-content-mapper/tsc.wasm'))))
+const rootUri = 'file:///workspace'
+
+async function connect(t, files, mapper) {
+  let id = 0
+  const pending = new Map()
+  const server = await createLanguageServer({
+    files, wasm, mappers: [mapper],
+    postMessage({ id, method, params, result, error }) {
+      if (id == null) return
+      if (method) {
+        const result = method === 'workspace/configuration' ? params.items.map(() => null) : null
+        server.send({ jsonrpc: '2.0', id, result })
+      } else {
+        const p = pending.get(id)
+        pending.delete(id)
+        if (error) p.reject(new Error(error.message))
+        else p.resolve(result)
+      }
+    },
+  })
+  t.after(() => server.dispose())
+  const notify = (method, params) => server.send({ jsonrpc: '2.0', method, params })
+  const request = (method, params) => new Promise((resolve, reject) => {
+    pending.set(++id, { resolve, reject })
+    server.send({ jsonrpc: '2.0', method, params, id })
+  })
+  const init = await request('initialize', {
+    rootUri, processId: null, initializationOptions: { runExternalCode: true },
+    capabilities: { workspace: { configuration: true }, textDocument: { diagnostic: {} } },
+  })
+  assert.equal(init.capabilities.positionEncoding, 'utf-16')
+  notify('initialized', {})
+  return { notify, request, server }
+}
+
+for (const lang of ['vue', 'mdx', 'svelte']) {
+  test(lang + ' official mapper, cross-file LSP and incremental edit', { timeout: 15000 }, async t => {
+    const { default: mapper } = await import('ts-browser-content-mapper/' + lang)
+    const dir = 'example/projects/' + lang + '/'
+    const files = declarations(lang)
+    for (const path of readdirSync(dir)) files[path] = readFileSync(dir + path, 'utf8')
+    const { notify, request, server } = await connect(t, files, mapper)
+    const name = 'Product.' + lang
+    const uri = rootUri + '/' + name
+    const text = files[name].replace(/^(.*product\.stock)/m, '🎧 $1').replaceAll('\n', '\r\n')
+    const lines = text.split('\n')
+    const line = lines.findIndex(s => s.includes('product.stock'))
+    const position = { line, character: lines[line].indexOf('stock') }
+    const range = { start: position, end: { line, character: position.character + 5 } }
+    const textDocument = { uri }
+    const query = (method, pos) => request('textDocument/' + method, { textDocument, position: pos })
+    notify('textDocument/didOpen', { textDocument: { uri, languageId: lang, text, version: 1 } })
+    const diagnostics = (await query('diagnostic')).items
+    assert.deepEqual(diagnostics.map(d => [d.code, d.range]), [[2339, range]], JSON.stringify(diagnostics))
+    const completions = await query('completion', position)
+    assert.ok(completions.items.some(i => i.label === 'quantity'))
+    const product = { line, character: position.character - 4 }
+    assert.match((await query('hover', product)).contents.value, /Product/)
+    const locations = await query('definition', product)
+    assert.ok(locations.some(l => (l.uri ?? l.targetUri).endsWith('/catalog.ts')), JSON.stringify(locations))
+    notify('textDocument/didChange', {
+      textDocument: { uri, version: 2 }, contentChanges: [{ range, text: 'quantity' }],
+    })
+    assert.deepEqual((await query('diagnostic')).items, [])
+    server.updateFiles({ 'catalog.ts': files['catalog.ts'].replaceAll('quantity', 'stock') })
+    assert.equal((await query('diagnostic')).items[0]?.code, 2339)
+    notify('textDocument/didClose', { textDocument })
+    await request('shutdown')
+    notify('exit')
+    server.dispose()
+    assert.throws(() => server.send({}), /disposed/)
+  })
+}

@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "preserve",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": [],
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "checkJs": true
+  },
+  "contentMappers": [
+    {
+      "package": "@mdx-js/content-mapper",
+      "extensions": [
+        ".mdx"
+      ]
+    }
+  ],
+  "include": [
+    "*.ts",
+    "*.mdx"
+  ]
+}
