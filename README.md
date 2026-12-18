@@ -39,22 +39,25 @@ pnpm pack                   # 生成 .tgz，不执行发布
 
 ```ts
 // language.worker.ts
+import defer * as serverMod from "./server"
+self.onmessage = async ({ data }) => serverMod.default.send(data);
+
+// server.ts
 import { createLanguageServer } from "@gytx-ai-slops/ts-browser-content-mapper";
-import source wasm from "@gytx-ai-slops/ts-browser-content-mapper/tsc.wasm";
 import vue from "@gytx-ai-slops/ts-browser-content-mapper/vue";
 import mdx from "@gytx-ai-slops/ts-browser-content-mapper/mdx";
 import svelte from "@gytx-ai-slops/ts-browser-content-mapper/svelte";
-import files from "./workspace.json";
+import source wasm from "@gytx-ai-slops/ts-browser-content-mapper/tsc.wasm";
+import typeFiles from "./.cache/types.json" with { type: "json" };
+import { sourceFiles } from "./projects";
 
-const server = createLanguageServer({
+export default await createLanguageServer({
   wasm,
-  cwd: "/workspace",
-  files,
+  files: { ...typeFiles, ...sourceFiles() },
   mappers: [vue, mdx, svelte],
-  postMessage: (message) => self.postMessage(message),
   onMapperError: (name, method, error) => console.error(name, method, error),
+  postMessage: (message) => self.postMessage(message),
 });
-self.onmessage = async ({ data }) => (await server).send(data);
 ```
 
 `files` 是路径到文本的映射。可以传入相对 cwd 的路径或绝对 POSIX 路径。键名使用普通文件路径，LSP 文档使用对应的 `file:///` URI。下面是单个 Vue 项目的最小结构，实际使用时还要提供 Vue 及其依赖的声明文件和 package.json。
