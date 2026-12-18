@@ -37,6 +37,7 @@ export interface ServerOptions {
   mappers: readonly ContentMapper[]
   /** Deliver outgoing LSP messages to the client, including server requests. */
   postMessage(message: unknown): void
+  onMapperError?(name: string, method: string, error: unknown): void
   onError?(error: unknown): void
 }
 
@@ -139,6 +140,7 @@ export async function createLanguageServer(options: ServerOptions): Promise<Lang
       const result = await mapper[method](params)
       response = { jsonrpc: '2.0', id, result: result ?? null }
     } catch (error) {
+      options.onMapperError?.(name!, method, error)
       response = { jsonrpc: '2.0', id, error: { code: -32603, message: String(error) } }
     }
     if (!disposed && id !== undefined) send(response, channel)

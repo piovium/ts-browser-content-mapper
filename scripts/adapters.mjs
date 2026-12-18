@@ -1,6 +1,6 @@
 import { build } from 'esbuild'
 import { dirname, resolve } from 'node:path'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 const read = file => readFileSync(file, 'utf8')
 const replace = (text, from, to) => {
@@ -110,6 +110,7 @@ for (const [id, name] of Object.entries(packages)) {
     alias: { 'node:path/posix': 'path-browserify', 'node:path': 'path-browserify', path: 'path-browserify' },
     define: {
       'process.env.NODE_ENV': '"production"', 'process.env.SVELTE_TS_CONTENT_MAPPER_EMIT_ON_TEMPLATE_ERROR': '"true"',
+      setImmediate: 'setTimeout', clearImmediate: 'clearTimeout',
       'process.cwd': 'browserCwd', __dirname: 'undefined',
     },
     plugins: [{ name: 'browser-mappers', setup: browserPlugin }],
@@ -127,3 +128,37 @@ export default { ...${JSON.stringify({ name, version, ...options, files })}, cre
 `)
   writeFileSync('dist/' + id + '.d.ts', "declare const mapper: import('./index.js').ContentMapper\nexport default mapper\n")
 }
+
+// Include the mapper manifests' notices even when the server is inlined, as
+// well as the licenses of the npm packages that actually entered the bundles.
+const licenses = new Map()
+// These npm archives give the MIT attribution in README and package.json.
+const mit = read('node_modules/@mdx-js/content-mapper/LICENSE').split('Permission is hereby')[1]
+const attributions = new Map([
+  ['locate-character@3.0.0', 'Copyright (c) Rich Harris'],
+  ['is-reference@3.0.3', 'Copyright (c) Rich Harris'],
+  ['format@0.2.2', 'Copyright 2010 - 2014 Sami Samhuri sami@samhuri.net'],
+])
+for (const file of [...inputs, ...Object.values(packages).map(name => 'node_modules/' + name + '/package.json')]) {
+  if (!file.includes('node_modules/')) continue
+  let root = dirname(resolve(file))
+  while (root.includes('/node_modules/')) {
+    if (existsSync(root + '/package.json')) {
+      const { name, version, license } = JSON.parse(read(root + '/package.json'))
+      if (name && version) {
+        const key = name + '@' + version
+        const texts = readdirSync(root).filter(f => /^(licen[sc]e|notice|copying)([-.].*)?$/i.test(f))
+        if (attributions.has(key)) {
+          licenses.set(key, attributions.get(key) + '\n\nPermission is hereby' + mit)
+          break
+        }
+        if (!texts.length) throw new Error('Missing license for ' + key + ' (' + license + ')')
+        licenses.set(key, texts.map(f => read(root + '/' + f)).join('\n'))
+        break
+      }
+    }
+    root = dirname(root)
+  }
+}
+writeFileSync('dist/MAPPERS.txt', [...licenses.keys()].sort().map(key =>
+  '------- ' + key + ' -------\n' + licenses.get(key)).join('\n\n'))

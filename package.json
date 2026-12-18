@@ -3,10 +3,21 @@
   "version": "0.1.0",
   "description": "TypeScript 7.1 language server and content mappers for browser workers, powered by WASI",
   "license": "Apache-2.0",
-  "keywords": ["typescript", "wasm", "wasi", "lsp", "content-mapper", "vue", "svelte", "mdx"],
+  "keywords": [
+    "typescript",
+    "wasm",
+    "wasi",
+    "lsp",
+    "content-mapper",
+    "vue",
+    "svelte",
+    "mdx"
+  ],
   "type": "module",
   "packageManager": "pnpm@11.18.0",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": "./dist/index.js",
     "./tsc.wasm": "./dist/tsc.wasm",
@@ -19,31 +30,36 @@
     "build:js": "tsc && node scripts/adapters.mjs",
     "build": "pnpm build:wasm && pnpm build:js",
     "dev": "vite example",
-    "build:example": "vite build example",
+    "build:example": "tsc -p example && vite build example",
     "test": "node --test tests/*.test.mjs",
-    "prepack": "pnpm build"
+    "prepack": "pnpm build",
+    "test:browser": "pnpm build:example && node tests/browser.mjs",
+    "check": "pnpm build && pnpm test && pnpm test:browser"
   },
   "dependencies": {
     "typescript": "7.1.2"
   },
   "devDependencies": {
+    "@codingame/monaco-vscode-api": "^41.0.0",
+    "@codingame/monaco-vscode-files-service-override": "41.0.0",
+    "@codingame/monaco-vscode-languages-service-override": "41.0.0",
     "@mdx-js/content-mapper": "0.1.0",
     "@sveltejs/ts-content-mapper": "0.2.1",
-    "@vue/content-mapper": "4.0.0-alpha.13",
-    "@types/react": "^19.2.0",
     "@types/node": "^26.0.0",
-    "@codingame/monaco-vscode-api": "^41.0.0",
+    "@types/react": "^19.2.0",
+    "@vue/content-mapper": "4.0.0-alpha.13",
+    "esbuild": "0.28.2",
     "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@^41.0.0",
     "monaco-languageclient": "11.1.0",
-    "vscode": "npm:@codingame/monaco-vscode-extension-api@^41.0.0",
-    "vscode-languageclient": "~12.0.0",
-    "vscode-jsonrpc": "^10.0.0",
-    "esbuild": "latest",
     "path-browserify": "^1.0.1",
-    "playwright": "latest",
+    "playwright": "1.66.0",
     "svelte": "^5.0.0",
     "svelte2tsx": "~0.7.66",
-    "vite": "latest",
+    "vite": "8.4.4",
+    "vscode": "npm:@codingame/monaco-vscode-extension-api@^41.0.0",
+    "vscode-jsonrpc": "^10.0.0",
+    "vscode-languageclient": "~12.0.0",
     "vue": "^3.5.0"
-  }
+  },
+  "types": "./dist/index.d.ts"
 }

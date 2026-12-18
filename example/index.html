@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mapper Lab · TypeScript playground</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header><div class="wrap">
+    <img src="./mark.svg" width="34" alt="">
+    <h1>Mapper Lab</h1>
+    <span class="divider"></span><span class="subtitle">TypeScript playground</span>
+    <div class="status"><i></i><span id="status" role="status">Starting server…</span></div>
+  </div></header>
+  <main class="wrap">
+    <nav aria-label="Project">
+      <button data-lang="vue" aria-pressed="true"><svg viewBox="0 0 24 22"><path fill="#39b785" d="M0 1h24L12 22Z"/><path fill="#34495e" d="M5 1h14l-7 12Z"/><path fill="white" d="M9 1h6l-3 5Z"/></svg>Vue</button>
+      <button data-lang="mdx"><svg viewBox="0 0 36 22"><path d="M1 18V4l6 7 6-7v14M20 4v14m-4-5 4 5 4-5m2-9 9 14m0-14-9 14" fill="none" stroke="#202634" stroke-width="2.4"/><path stroke="#ebae23" stroke-width="2.6" d="m26 4 9 14m0-14-9 14"/></svg>MDX</button>
+      <button data-lang="svelte"><svg viewBox="0 0 24 26" fill="none" stroke="#ff4816" stroke-width="4" stroke-linecap="round"><path d="M18 12a5.5 5.5 0 0 0-5-9L6 7a5.5 5.5 0 0 0 5 10l3-2M6 14a5.5 5.5 0 0 0 5 9l7-4a5.5 5.5 0 0 0-5-10l-3 2"/></svg>Svelte</button>
+      <button id="reset" title="Restore both files in this project"><svg viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1 7"/></svg>Reset files</button>
+    </nav>
+    <div class="workbench">
+      <section class="source">
+        <div class="tabs">
+          <button id="source" aria-pressed="true"><span class="glyph">&lt;/&gt;</span><span id="filename">Product.vue</span></button>
+          <button id="catalog"><span class="ts">TS</span>catalog.ts</button>
+          <span id="location"></span>
+        </div>
+        <div id="editor"></div>
+        <div class="problems">
+          <h2>Problems <span id="count">–</span></h2>
+          <div id="diagnostics" aria-live="polite"></div>
+        </div>
+      </section>
+      <aside>
+        <h2><svg viewBox="0 0 24 24"><path d="M9 3H4v5m11-5h5v5M9 21H4v-5m11 5h5v-5"/><circle cx="12" cy="12" r="3.5"/></svg>Inspector</h2>
+        <div class="inspect">
+          <h3>Hover <kbd>Ctrl K</kbd><kbd>Ctrl I</kbd></h3>
+          <pre id="hover">Loading types…</pre>
+          <button id="definition" disabled>Go to definition <span>↗</span></button>
+        </div>
+        <div class="inspect suggestions">
+          <h3>Completions <kbd>Ctrl Space</kbd></h3>
+          <div id="items"></div>
+        </div>
+        <div class="mapper"><span>Content mapper</span><code id="mapper">@vue/content-mapper</code></div>
+      </aside>
+    </div>
+    <footer><span class="ts">TS</span>TypeScript 7.1.2 <b>·</b> WASI Preview 1 <span class="end">Monaco Language Client</span></footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
