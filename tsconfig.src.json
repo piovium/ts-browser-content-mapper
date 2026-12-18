@@ -2,7 +2,10 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "NodeNext",
-    "lib": ["ES2022", "WebWorker"],
+    "lib": [
+      "ES2022",
+      "WebWorker"
+    ],
     "rootDir": ".",
     "outDir": "../dist",
     "types": [],
@@ -13,5 +16,7 @@
     "skipLibCheck": true,
     "noEmitOnError": true
   },
-  "include": ["**/*.ts"]
+  "include": [
+    "src"
+  ]
 }

@@ -15,14 +15,10 @@ import type {
 import {
   createLanguageServer,
   type ContentMapper,
-} from "ts-browser-content-mapper";
+} from "@gytx-ai-slops/ts-browser-content-mapper";
+import source wasm from "@gytx-ai-slops/ts-browser-content-mapper/tsc.wasm";
 import { declarations, frameworks } from "../example/declarations.mjs";
 
-const wasm = await WebAssembly.compile(
-  readFileSync(
-    new URL(import.meta.resolve("ts-browser-content-mapper/tsc.wasm")),
-  ),
-);
 const rootUri = "file:///workspace";
 
 interface DocumentResults {
@@ -91,7 +87,7 @@ for (const lang of frameworks) {
     { timeout: 15000 },
     async (t) => {
       const { default: mapper } = await import(
-        "ts-browser-content-mapper/" + lang
+        "@gytx-ai-slops/ts-browser-content-mapper/" + lang
       );
       const dir = "example/projects/" + lang + "/";
       const files = declarations(lang);
@@ -214,7 +210,7 @@ test(
 
 test("rejects duplicate mappers and non-normalized file names", async () => {
   const options = { wasm, files: {}, mappers: [], postMessage() {} };
-  const { default: mapper } = await import("ts-browser-content-mapper/mdx");
+  const { default: mapper } = await import("@gytx-ai-slops/ts-browser-content-mapper/mdx");
   await assert.rejects(
     createLanguageServer({ ...options, mappers: [mapper, mapper] }),
     /Duplicate/,

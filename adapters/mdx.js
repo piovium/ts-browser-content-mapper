@@ -8,7 +8,7 @@ import { transform as mapMdx } from "@mdx-js/content-mapper/lib/requests/transfo
 // discards every mapping. Retry with one space, then restore the dot in
 // the mapper's verbatim span. TypeScript can now parse the unfinished
 // expression and offer completions without moving any source offsets.
-/** @param {import("ts-browser-content-mapper").TransformParams} params */
+/** @param {import("@gytx-ai-slops/ts-browser-content-mapper").TransformParams} params */
 function transform(params) {
   const original = mapMdx(params);
   if (original.mappings?.length || !original.diagnostics?.length)

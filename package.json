@@ -1,5 +1,5 @@
 {
-  "name": "ts-browser-content-mapper",
+  "name": "@gytx-ai-slops/ts-browser-content-mapper",
   "version": "0.1.0",
   "description": "TypeScript 7.1 language server and content mappers for browser workers, powered by WASI",
   "license": "Apache-2.0",
@@ -26,12 +26,9 @@
     "./mdx": "./dist/mdx.js"
   },
   "scripts": {
-    "build:wasm": "node scripts/wasm.ts",
-    "build:js": "node scripts/bundle.ts && node scripts/adapters.ts",
-    "build:types": "tsc -p src",
-    "build": "pnpm build:wasm && pnpm build:js && pnpm build:types",
+    "build": "tsdown --platform=browser src/index.ts && node scripts/wasm.ts && node scripts/adapters.ts",
     "dev": "vite example",
-    "build:example": "tsc -p example && vite build example",
+    "build:example": "vite build example",
     "test": "node --test tests/*.test.ts",
     "prepack": "pnpm build",
     "test:browser": "pnpm build:example && node tests/browser.ts",
@@ -60,7 +57,7 @@
     "playwright": "1.66.0",
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
-    "rolldown": "1.5.1",
+    "tsdown": "^0.23.10",
     "svelte": "^5.0.0",
     "svelte2tsx": "~0.7.66",
     "vite": "8.4.4",

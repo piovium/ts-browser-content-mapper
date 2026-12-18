@@ -39,11 +39,11 @@ pnpm pack                   # 生成 .tgz，不执行发布
 
 ```ts
 // language.worker.ts
-import { createLanguageServer } from "ts-browser-content-mapper";
-import wasm from "ts-browser-content-mapper/tsc.wasm?url";
-import vue from "ts-browser-content-mapper/vue";
-import mdx from "ts-browser-content-mapper/mdx";
-import svelte from "ts-browser-content-mapper/svelte";
+import { createLanguageServer } from "@gytx-ai-slops/ts-browser-content-mapper";
+import source wasm from "@gytx-ai-slops/ts-browser-content-mapper/tsc.wasm";
+import vue from "@gytx-ai-slops/ts-browser-content-mapper/vue";
+import mdx from "@gytx-ai-slops/ts-browser-content-mapper/mdx";
+import svelte from "@gytx-ai-slops/ts-browser-content-mapper/svelte";
 import files from "./workspace.json";
 
 const server = createLanguageServer({
@@ -107,7 +107,7 @@ await client.start();
 导出符合 `ContentMapper` 的对象，把它加入 `mappers`，并在项目的顶层 `contentMappers` 配置中填写对应包名与扩展名。下面的例子把以 `print ` 开头的单行表达式映射成 TypeScript。
 
 ```ts
-import type { ContentMapper } from "ts-browser-content-mapper";
+import type { ContentMapper } from "@gytx-ai-slops/ts-browser-content-mapper";
 
 const print: ContentMapper = {
   name: "print-content-mapper",

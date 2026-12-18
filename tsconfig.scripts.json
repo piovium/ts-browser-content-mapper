@@ -12,9 +12,9 @@
     "verbatimModuleSyntax": true
   },
   "include": [
-    "**/*.ts",
-    "../tests",
-    "../adapters",
-    "../example/declarations.mjs"
+    "./scripts",
+    "./tests",
+    "./adapters",
+    "./example/declarations.mjs"
   ]
 }

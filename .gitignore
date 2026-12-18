@@ -4,3 +4,5 @@ dist/
 .cache/
 *.tgz
 .DS_Store
+
+.vscode/
