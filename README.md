@@ -35,7 +35,7 @@ pnpm pack                   # 生成 .tgz，不执行发布
 
 ## 接入浏览器
 
-当前版本使用本地 tarball 安装。在消费项目执行 `pnpm add ./ts-browser-content-mapper-0.1.0.tgz`。以下代码适合 Vite 的 module Worker，使用 `?url` 单独加载约 50 MiB 的 WASM。静态服务器建议为它开启压缩并设置 `Content-Type: application/wasm`。
+以下代码适合 Vite 的 module Worker，使用 `?url` 单独加载约 50 MiB 的 WASM。静态服务器建议为它开启压缩并设置 `Content-Type: application/wasm`。
 
 ```ts
 // language.worker.ts
