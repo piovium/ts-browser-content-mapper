@@ -4,7 +4,7 @@ import path from "path-browserify";
 import * as compiler from "svelte/compiler";
 import { createTsgoFacade, internalHelpers, svelte2tsx } from "svelte2tsx/tsgo";
 
-/** @typedef {Omit<import('ts-browser-content-mapper').MapperConnection, 'dispose'>} Requests */
+/** @typedef {Omit<import('@gytx-ai-slops/ts-browser-content-mapper').MapperConnection, 'dispose'>} Requests */
 /** @type {Partial<Requests>} */
 const handlers = {};
 const connection = {

@@ -1,4 +1,4 @@
-// The esbuild wrapper supplies a host for each mapper connection.
+// The bundle wrapper supplies a host for each mapper connection.
 declare const host: import("@gytx-ai-slops/ts-browser-content-mapper").MapperHost;
 
 // @mdx-js/content-mapper ships JS handlers without declaration files.

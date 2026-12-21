@@ -1,5 +1,5 @@
-import { build, type PluginBuild } from "esbuild";
-import { dirname, resolve } from "node:path";
+import { build, type Plugin } from "rolldown";
+import { dirname, resolve, sep } from "node:path";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const read = (file: string) => readFileSync(file, "utf8");
@@ -36,36 +36,37 @@ const shims: Record<string, string> = {
     'export function resolve() { throw new Error("External plugins are unavailable") }',
 };
 
-function browserPlugin(build: PluginBuild) {
-  build.onResolve({ filter: /^(node:|import-meta-resolve$)/ }, ({ path }) => {
-    if (path in shims) return { path, namespace: "host" };
-  });
-  build.onLoad({ filter: /.*/, namespace: "host" }, ({ path }) => ({
-    contents: shims[path],
-  }));
-
-  // Keep Vue's AST adapter, truncation diagnostics, batching and leases. Use
-  // the reactor API in place of its Node package resolver and process.
-  build.onLoad({ filter: /\/typescript\/loadTypeScript\.js$/ }, ({ path }) => {
-    let text = read(path);
-    text = replace(
-      text,
-      /const fs = [\s\S]*?function loadTypeScript\(packageJsonPath\) \{/,
-      `
+const browserPlugin: Plugin = {
+  name: "browser-mappers",
+  resolveId(id) {
+    if (Object.hasOwn(shims, id)) return "\0" + id;
+  },
+  load(id) {
+    if (id.startsWith("\0")) return shims[id.slice(1)];
+  },
+  transform(code, id) {
+    const path = id.replaceAll("\\", "/");
+    // Keep Vue's AST adapter, truncation diagnostics, batching and leases. Use
+    // the reactor API in place of its Node package resolver and process.
+    if (path.endsWith("/typescript/loadTypeScript.js")) {
+      let text = replace(
+        code,
+        /const fs = [\s\S]*?function loadTypeScript\(packageJsonPath\) \{/,
+        `
       const loaded = new Map(), maxLeases = 128, maxIdleTime = 1000
       function resolveTypeScriptPackageJson() {}
       function resolveTypeScriptModule() {}
       function loadTypeScript(packageJsonPath) {`,
-    );
-    text = replace(
-      text,
-      /const ast = packageJsonPath[\s\S]*?;/,
-      "const ast = tsAst;",
-    );
-    text = replace(
-      text,
-      /const \{ API \} = packageJsonPath[\s\S]*?return \{ api, idleRelease \};/,
-      `
+      );
+      text = replace(
+        text,
+        /const ast = packageJsonPath[\s\S]*?;/,
+        "const ast = tsAst;",
+      );
+      text = replace(
+        text,
+        /const \{ API \} = packageJsonPath[\s\S]*?return \{ api, idleRelease \};/,
+        `
       const api = host.api
       let timer
       const idleRelease = { refresh() {
@@ -75,28 +76,24 @@ function browserPlugin(build: PluginBuild) {
         }, maxIdleTime)
       } }
       return { api, idleRelease };`,
-    );
-    return { contents: text };
-  });
-  build.onLoad({ filter: /\/options\/compilerOptions\.js$/ }, ({ path }) => ({
-    contents: replace(
-      read(path),
-      "require?.resolve(name, { paths: [rootDir] })",
-      "undefined",
-    ),
-  }));
+      );
+      return text;
+    }
+    if (path.endsWith("/options/compilerOptions.js")) {
+      return replace(
+        code,
+        "require?.resolve(name, { paths: [rootDir] })",
+        "undefined",
+      );
+    }
 
-  // svelte2tsx's TS7 facade consumes the exact same sync API as Vue.
-  build.onLoad({ filter: /\/svelte2tsx\/tsgo\.mjs$/ }, ({ path }) => {
-    let text = replace(
-      read(path),
-      /^import .* from '(module|path|url)';$/gm,
-      "",
-    );
-    text = replace(
-      text,
-      /async function loadTypeScript7[\s\S]*?\n}/,
-      `
+    // svelte2tsx's TS7 facade consumes the exact same sync API as Vue.
+    if (path.endsWith("/svelte2tsx/tsgo.mjs")) {
+      let text = replace(code, /^import .* from '(module|path|url)';$/gm, "");
+      text = replace(
+        text,
+        /async function loadTypeScript7[\s\S]*?\n}/,
+        `
       async function loadTypeScript7() {
         return { ast: tsAst, sync: { API: class {
           constructor() {
@@ -104,35 +101,30 @@ function browserPlugin(build: PluginBuild) {
           }
         } } }
       }`,
-    );
-    return { contents: text };
-  });
-  build.onLoad({ filter: /\/adapters\/svelte\.js$/ }, ({ path }) => {
-    // All four JSON-RPC handlers, including parse recovery, come directly
-    // from the installed mapper. Only replace stdio and Node module discovery.
-    const server = read(
-      "node_modules/@sveltejs/ts-content-mapper/dist/server.js",
-    );
-    const between = (a: string, b: string) => {
-      const start = server.indexOf(a),
-        end = server.indexOf(b, start);
-      if (start < 0 || end < start)
-        throw new Error("Svelte mapper entry changed");
-      return server.slice(start, end);
-    };
-    const handlers =
-      between("connection.onRequest('initialize'", "connection.listen()") +
-      between("function getOrCreate(", "/** `ts.sys`") +
-      server.slice(server.indexOf("const DEFAULT_TYPINGS_NAMESPACE"));
-    return {
-      contents: replace(
-        read(path),
-        "export default",
-        handlers + "\nexport default",
-      ),
-    };
-  });
-}
+      );
+      return text;
+    }
+    if (path.endsWith("/adapters/svelte.js")) {
+      // All four JSON-RPC handlers, including parse recovery, come directly
+      // from the installed mapper. Only replace stdio and Node module discovery.
+      const server = read(
+        "node_modules/@sveltejs/ts-content-mapper/dist/server.js",
+      );
+      const between = (a: string, b: string) => {
+        const start = server.indexOf(a),
+          end = server.indexOf(b, start);
+        if (start < 0 || end < start)
+          throw new Error("Svelte mapper entry changed");
+        return server.slice(start, end);
+      };
+      const handlers =
+        between("connection.onRequest('initialize'", "connection.listen()") +
+        between("function getOrCreate(", "/** `ts.sys`") +
+        server.slice(server.indexOf("const DEFAULT_TYPINGS_NAMESPACE"));
+      return replace(code, "export default", handlers + "\nexport default");
+    }
+  },
+};
 
 const inputs = new Set<string>();
 for (const id of Object.keys(packages) as (keyof typeof packages)[]) {
@@ -155,42 +147,52 @@ for (const id of Object.keys(packages) as (keyof typeof packages)[]) {
     mdx: [],
   }[id])
     files["node_modules/" + path] = read("node_modules/" + path);
-  const result = await build({
-    entryPoints: ["adapters/" + id + ".js"],
+  const {
+    output: [chunk],
+  } = await build({
+    input: "adapters/" + id + ".js",
     write: false,
-    bundle: true,
-    metafile: true,
-    format: "iife",
-    globalName: "adapter",
     platform: "browser",
-    conditions: ["worker", "module"],
-    target: "es2022",
-    alias: {
-      "node:path/posix": "path-browserify",
-      "node:path": "path-browserify",
-      path: "path-browserify",
+    resolve: {
+      conditionNames: ["worker", "module", "browser"],
+      alias: {
+        "node:path/posix": "path-browserify",
+        "node:path": "path-browserify",
+        path: "path-browserify",
+      },
     },
-    define: {
-      "process.env.NODE_ENV": '"production"',
-      "process.env.SVELTE_TS_CONTENT_MAPPER_EMIT_ON_TEMPLATE_ERROR": '"true"',
-      setImmediate: "setTimeout",
-      clearImmediate: "clearTimeout",
-      "process.cwd": "browserCwd",
-      __dirname: "undefined",
+    transform: {
+      target: "es2022",
+      define: {
+        "process.env.NODE_ENV": '"production"',
+        "process.env.SVELTE_TS_CONTENT_MAPPER_EMIT_ON_TEMPLATE_ERROR": '"true"',
+        setImmediate: "setTimeout",
+        clearImmediate: "clearTimeout",
+        "process.cwd": "browserCwd",
+        __dirname: "undefined",
+      },
     },
-    plugins: [{ name: "browser-mappers", setup: browserPlugin }],
-    minify: true,
-    legalComments: "inline",
+    plugins: [browserPlugin],
+    output: {
+      format: "iife",
+      name: "adapter",
+      exports: "default",
+      codeSplitting: false,
+      minify: true,
+      comments: { legal: true },
+    },
   });
-  Object.keys(result.metafile.inputs).forEach((input) => inputs.add(input));
+  if (chunk.imports.length)
+    throw new Error("External imports: " + chunk.imports.join(", "));
+  for (const input of chunk.moduleIds) inputs.add(input);
   writeFileSync(
     "dist/" + id + ".js",
     `
 ${id === "mdx" ? "" : "import * as tsAst from 'typescript/ast'"}
 function create(host) {
   const browserCwd = () => host.cwd
-  ${result.outputFiles[0].text}
-  return adapter.default
+  ${chunk.code}
+  return adapter
 }
 export default { ...${JSON.stringify({ name, version, ...options, files })}, create }
 `,
@@ -219,9 +221,9 @@ for (const file of [
     (name) => "node_modules/" + name + "/package.json",
   ),
 ]) {
-  if (!file.includes("node_modules/")) continue;
+  if (file.startsWith("\0")) continue;
   let root = dirname(resolve(file));
-  while (root.includes("/node_modules/")) {
+  while (root.includes(sep + "node_modules" + sep)) {
     if (existsSync(root + "/package.json")) {
       const { name, version, license } = JSON.parse(
         read(root + "/package.json"),

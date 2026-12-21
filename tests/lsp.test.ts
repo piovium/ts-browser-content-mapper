@@ -98,7 +98,7 @@ for (const lang of frameworks) {
       const uri = rootUri + "/" + name;
       const text = files[name]
         .replace(/^(.*product\.stock)/m, "🎧 $1")
-        .replaceAll("\n", "\r\n");
+        .replace(/\r?\n/g, "\r\n");
       const lines = text.split("\n");
       const line = lines.findIndex((s) => s.includes("product.stock"));
       const position = { line, character: lines[line].indexOf("stock") };

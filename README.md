@@ -12,7 +12,7 @@ pnpm build
 pnpm dev
 ```
 
-Rolldown 将 `src` 打包为浏览器 ESM，esbuild 负责三个官方 Content Mapper 的适配器。`src/tsconfig.json` 允许完整的 TypeScript 语法，`tsc` 仅检查类型并生成声明文件。`scripts/tsconfig.json` 对脚本和测试启用 `erasableSyntaxOnly`，可直接用 Node 26 运行。
+Rolldown 负责打包 `src` 和三个官方 Content Mapper 的浏览器适配器。`tsconfig.src.json` 允许完整的 TypeScript 语法，`tsc` 仅检查类型并生成声明文件。`tsconfig.scripts.json` 对脚本和测试启用 `erasableSyntaxOnly`，可直接用 Node 26 运行。
 
 打开 Vite 打印的地址。Vue、MDX、Svelte 各有独立的项目、tsconfig 和 catalog.ts。示例故意访问不存在的 `product.stock`，触发 TS2339。可尝试以下操作。
 
