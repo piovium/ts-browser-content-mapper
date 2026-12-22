@@ -3,7 +3,7 @@ import vue from "@gytx-ai-slops/ts-browser-content-mapper/vue";
 import mdx from "@gytx-ai-slops/ts-browser-content-mapper/mdx";
 import svelte from "@gytx-ai-slops/ts-browser-content-mapper/svelte";
 import source wasm from "@gytx-ai-slops/ts-browser-content-mapper/tsc.wasm";
-import typeFiles from "./.cache/types.json" with { type: "json" };
+import typeFiles from "./types.json" with { type: "json" };
 import { sourceFiles } from "./projects";
 
 export default await createLanguageServer({

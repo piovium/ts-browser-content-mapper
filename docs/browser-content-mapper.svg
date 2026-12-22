@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1140" viewBox="0 0 1120 1140" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">ts-browser-content-mapper · 单 Worker 内的 LSP 与 Content Mapper</title>
+  <desc id="desc">Monaco 仅通过 postMessage 与 Worker 交换 LSP 消息。Worker 用同一 WASM Reactor 的 browser_send 和 browser_poll 收发消息。Channel 0 连接 LSP，正整数由 Go 按 Mapper 连接分配。Mapper 在 Worker 中执行，可通过 WasmTransport 访问共享的 Go MemFS。</desc>
+  <defs>
+    <style>
+      text { font: 21px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #213651 }
+      .heading { font-size: 25px; font-weight: 700 }
+      .label { font-size: 22px; font-weight: 650 }
+      .code { font: 19px ui-monospace, Menlo, Consolas, monospace }
+      .small { font-size: 19px }
+      .white { fill: white }
+      .blue { fill: #1656a0 }
+      .green { fill: #00685c }
+      .purple { fill: #6c379f }
+      .card { fill: white; stroke: #bfd3e9; stroke-width: 1.5 }
+      .mapper { fill: #f6efff; stroke: #bb9ddd; stroke-width: 1.5 }
+      .arrow { fill: none; stroke: #355271; stroke-width: 2.5; marker-end: url(#tip) }
+    </style>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#355271" d="M0 0 10 5 0 10Z"/></marker>
+  </defs>
+  <rect width="1120" height="1140" rx="20" fill="#f9fbfe"/>
+  <rect x="20" y="20" width="1080" height="78" rx="14" fill="#182f4d"/>
+  <text x="44" y="68" class="heading white">浏览器主线程 · Monaco Language Client</text>
+  <text x="1076" y="67" class="white" text-anchor="end">LSP / JSON-RPC 2.0</text>
+  <path class="arrow" d="M66 98V158"/>
+  <path class="arrow" d="M1054 160V100"/>
+  <text x="560" y="136" text-anchor="middle">postMessage　↓ 请求、通知、响应　↑ 诊断、响应、服务端请求</text>
+
+  <rect x="20" y="160" width="1080" height="960" rx="15" fill="#eef5ff" stroke="#99bde6" stroke-width="2"/>
+  <text x="42" y="203" class="heading blue">Web Worker · createLanguageServer()</text>
+  <text x="1078" y="202" text-anchor="end" class="blue">一个 JS 宿主 · 一个 tsc.wasm 实例</text>
+
+  <!-- Three JS paths, from left to right: LSP, Mapper RPC, direct Reactor API. -->
+  <rect class="card" x="40" y="228" width="294" height="208" rx="12"/>
+  <text x="58" y="266" class="label blue">LSP 消息转发</text>
+  <text x="58" y="308" class="code">onmessage → send</text>
+  <text x="58" y="343" class="code">poll → postMessage</text>
+  <text x="58" y="382">打开的文档走 LSP</text>
+  <text x="58" y="414" class="code">didOpen / didChange</text>
+
+  <rect class="mapper" x="350" y="228" width="414" height="208" rx="12"/>
+  <text x="368" y="266" class="label purple">Content Mapper Server · JS</text>
+  <text x="368" y="307">按包名查找工厂，按 Channel 复用连接</text>
+  <text x="368" y="344" class="code">initialize → openProject</text>
+  <text x="368" y="378" class="code">transform → closeProject</text>
+  <text x="368" y="414" class="small purple">transform 返回虚拟源码、扩展名及映射</text>
+
+  <rect class="card" x="780" y="228" width="300" height="208" rx="12"/>
+  <text x="798" y="266" class="label blue">WasmTransport</text>
+  <text x="798" y="307">初始化文件与包清单</text>
+  <text x="798" y="344" class="code">setFile / removeFile</text>
+  <text x="798" y="381">Mapper 通过 host 访问</text>
+  <text x="798" y="414" class="code">api / readFile</text>
+
+  <path class="arrow" d="M764 406H779"/>
+  <g text-anchor="middle">
+    <path class="arrow" d="M58 436V554"/>
+    <path class="arrow" d="M316 556V438"/>
+    <path class="arrow" d="M368 436V554"/>
+    <path class="arrow" d="M746 556V438"/>
+    <path class="arrow" d="M798 436V554"/>
+    <path class="arrow" d="M1062 556V438"/>
+    <text x="187" y="474" class="label blue">Channel 0 · LSP</text>
+    <text x="187" y="507" class="small">↓ send　↑ poll</text>
+    <text x="187" y="535" class="small">JSON-RPC 2.0</text>
+    <text x="557" y="474" class="label purple">Channel n ≥ 1 · Mapper RPC</text>
+    <text x="557" y="507" class="small">↓ send 响应　↑ poll 请求</text>
+    <text x="557" y="535" class="small">JSON-RPC 2.0 · 同一连接、同一 id</text>
+    <text x="930" y="474" class="label blue">Reactor API</text>
+    <text x="930" y="507" class="small">↓ 调用　↑ 结果</text>
+    <text x="930" y="535" class="small">独立于 Channel</text>
+  </g>
+
+  <rect x="40" y="556" width="1040" height="544" rx="12" fill="#e0f6ef" stroke="#57aa99" stroke-width="2"/>
+  <text x="60" y="596" class="heading green">WASM (Native) · Reactor</text>
+  <text x="1060" y="595" text-anchor="end" class="green">typescript_initialize() 初始化 · 跳过主入口 _start()</text>
+
+  <rect x="58" y="620" width="706" height="166" rx="10" fill="#fff"/>
+  <text x="76" y="656" class="label green">Go 桥接层 · WASM 线性内存中的 UTF-8 缓冲区</text>
+  <text x="76" y="695" class="code">browser_start(len)</text>
+  <text x="402" y="695" class="small">读取 cwd，启动 LSP Server</text>
+  <text x="76" y="730" class="code">browser_send(len, channel)</text>
+  <text x="402" y="730" class="small">读取 JSON，按 Channel 路由</text>
+  <text x="76" y="765" class="code">browser_poll()</text>
+  <text x="402" y="765" class="small">调度 Go，批量取出事件</text>
+
+  <rect x="780" y="620" width="282" height="166" rx="10" fill="#fff"/>
+  <text x="798" y="656" class="label green">会话与文件接口</text>
+  <text x="798" y="695" class="code">create_session</text>
+  <text x="798" y="730" class="code">set_file / read_file</text>
+  <text x="798" y="765" class="code">remove_file</text>
+
+  <path class="arrow" d="M126 786V842"/>
+  <path class="arrow" d="M248 844V788"/>
+  <path class="arrow" d="M489 786V842"/>
+  <path class="arrow" d="M625 844V788"/>
+  <path class="arrow" d="M879 786V842"/>
+  <path class="arrow" d="M981 844V788"/>
+  <rect x="58" y="844" width="276" height="156" rx="10" fill="#fff"/>
+  <text x="76" y="882" class="label green">LSP Server</text>
+  <text x="76" y="921">读写 LSP 消息队列</text>
+  <text x="76" y="955" class="small">解析 contentMappers</text>
+  <text x="76" y="983" class="small">按扩展名调用 Mapper</text>
+
+  <rect class="mapper" x="350" y="844" width="414" height="156" rx="10"/>
+  <text x="368" y="882" class="label purple">Content Mapper Host · Go</text>
+  <text x="368" y="920" class="code">Spawn(["browser", packageName])</text>
+  <text x="368" y="955" class="small">每次连接分配 n = 1, 2, … 和独立管道</text>
+  <text x="368" y="983" class="small">进程内 io.Pipe · 不执行外部命令</text>
+
+  <rect x="780" y="844" width="282" height="156" rx="10" fill="#fff"/>
+  <text x="798" y="882" class="label green">共享 Go MemFS</text>
+  <text x="798" y="920">项目、依赖、包清单</text>
+  <text x="798" y="955" class="code">reactor.BrowserFS()</text>
+  <text x="798" y="983" class="small">与 API 共用底层文件</text>
+
+  <path class="arrow" d="M334 948H349"/>
+  <path class="arrow" d="M196 1000V1060H920V1002"/>
+  <rect x="333" y="1036" width="450" height="44" fill="#e0f6ef"/>
+  <text x="558" y="1067" text-anchor="middle" class="green">LSP 通过 bundled.WrapFS 访问共享文件</text>
+</svg>

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="916" viewBox="0 0 1120 916" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">官方 Playground v2 · TypeScript 7 数据链路</title>
+  <desc id="desc">浏览器主线程向两个 Worker 分发项目状态。LSP Worker 通过 WASI Shim 调用 _start，使用 JS 虚拟文件系统和打开文档的覆盖层。编译 Worker 通过 Reactor 更新独立的 Go MemFS。两个实例不直接同步文件。</desc>
+  <defs>
+    <style>
+      text { font: 21px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #213651 }
+      .heading { font-size: 25px; font-weight: 700 }
+      .code { font: 20px ui-monospace, Menlo, Consolas, monospace }
+      .small { font-size: 19px }
+      .white { fill: white }
+      .blue { fill: #1656a0 }
+      .green { fill: #00685c }
+      .amber { fill: #914506 }
+      .worker { fill: #eef5ff; stroke: #99bde6; stroke-width: 2 }
+      .card { fill: white; stroke: #bfd3e9; stroke-width: 1.5 }
+      .native { fill: #e0f6ef; stroke: #57aa99; stroke-width: 2 }
+      .arrow { fill: none; stroke: #355271; stroke-width: 2.5; marker-end: url(#tip) }
+    </style>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#355271" d="M0 0 10 5 0 10Z"/></marker>
+  </defs>
+  <rect width="1120" height="916" rx="20" fill="#f9fbfe"/>
+  <rect x="20" y="20" width="1080" height="116" rx="14" fill="#182f4d"/>
+  <text x="44" y="57" class="heading white">浏览器主线程 · Monaco Editor</text>
+  <text x="1076" y="56" text-anchor="end" class="white">同一份 WebAssembly.Module → 两个实例</text>
+  <text x="44" y="103" class="white">Monaco LSP Client · 打开的文档、依赖变更</text>
+  <text x="596" y="103" class="white">编译输入 · 源文件、类型依赖、生效的配置</text>
+
+  <!-- The two directions use different transports on the LSP side. -->
+  <path class="arrow" d="M50 136V232"/>
+  <path class="arrow" d="M518 234V138"/>
+  <path class="arrow" d="M602 136V232"/>
+  <path class="arrow" d="M1070 234V138"/>
+  <g text-anchor="middle" class="blue">
+    <text x="284" y="174">↓ SharedArrayBuffer + Atomics</text>
+    <text x="284" y="207">↑ postMessage · LSP 消息、文件更新确认</text>
+    <text x="836" y="174">↓ postMessage · 完整文件集</text>
+    <text x="836" y="207">↑ postMessage · 诊断、输出、类型查询</text>
+  </g>
+
+  <rect class="worker" x="20" y="234" width="528" height="610" rx="15"/>
+  <rect class="worker" x="572" y="234" width="528" height="610" rx="15"/>
+  <text x="42" y="275" class="heading blue">Web Worker A · 语言服务</text>
+  <text x="594" y="275" class="heading blue">Web Worker B · 编译</text>
+
+  <rect x="40" y="299" width="488" height="246" rx="12" fill="#fff4dd" stroke="#dcaa52" stroke-width="2"/>
+  <text x="60" y="336" class="heading amber">WASI Shim · JS</text>
+  <text x="60" y="370" class="code">@bjorn3/browser_wasi_shim</text>
+  <text x="60" y="410">stdin 按帧头分流，stdout 解析 LSP</text>
+  <text x="60" y="449" class="code">Content-Length → LSP</text>
+  <text x="60" y="483" class="code">Playground-Files-Length → JS FS</text>
+  <text x="60" y="520" class="small amber">预开放根目录 / · 项目、依赖、标准库</text>
+
+  <rect class="card" x="592" y="299" width="488" height="246" rx="12"/>
+  <text x="612" y="336" class="heading blue">NativeCompiler · JS</text>
+  <text x="612" y="370" class="code">typescript/sync + WasmTransport</text>
+  <text x="612" y="410">比较上次编译的文件，计算增删改</text>
+  <text x="612" y="449" class="code">setFile / removeFile</text>
+  <text x="612" y="483" class="code">createSnapshot / snapshot.update</text>
+  <text x="612" y="520" class="small blue">首次传入全量文件，后续更新增量文件层</text>
+
+  <path class="arrow" d="M70 545V616"/>
+  <path class="arrow" d="M496 618V547"/>
+  <path class="arrow" d="M622 545V616"/>
+  <path class="arrow" d="M1048 618V547"/>
+  <text x="284" y="589" text-anchor="middle">↓ stdin　↑ stdout、文件系统调用</text>
+  <text x="836" y="589" text-anchor="middle">↓ Reactor 导出函数　↑ 返回数据</text>
+
+  <rect class="native" x="40" y="618" width="488" height="206" rx="12"/>
+  <text x="60" y="655" class="heading green">WASM (Native) · 主入口</text>
+  <text x="60" y="693" class="code">_start() → tsc --lsp --stdio</text>
+  <text x="60" y="735">LSP Server · didOpen / didChange</text>
+  <text x="60" y="772">打开的文档优先读取内存中的编辑内容</text>
+  <text x="60" y="805" class="small green">底层读取 · osvfs → WASI → JS FS</text>
+
+  <rect class="native" x="592" y="618" width="488" height="206" rx="12"/>
+  <text x="612" y="655" class="heading green">WASM (Native) · Reactor</text>
+  <text x="612" y="693" class="code">typescript_initialize()</text>
+  <text x="612" y="735" class="code">create_session → Compiler API</text>
+  <text x="612" y="772">Go MemFS · 编译实例独立持有</text>
+  <text x="612" y="805" class="small green">文件接口 · set_file / remove_file</text>
+
+  <text x="560" y="889" text-anchor="middle">主线程分别更新两端。JS FS 与 Go MemFS 没有直接同步通道。</text>
+</svg>

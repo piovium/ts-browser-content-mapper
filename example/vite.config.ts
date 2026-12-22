@@ -1,10 +1,9 @@
 import { defineConfig } from "vite";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { declarations, frameworks } from "./declarations.mjs";
 
 const files = Object.assign({}, ...frameworks.map(declarations));
-mkdirSync("example/.cache", { recursive: true });
-writeFileSync("example/.cache/types.json", JSON.stringify(files));
+writeFileSync("example/types.json", JSON.stringify(files));
 
 export default defineConfig({
   base: "./",
