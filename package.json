@@ -1,6 +1,6 @@
 {
   "name": "@gytx-ai-slops/ts-browser-content-mapper",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TypeScript 7.1 language server and content mappers for browser workers, powered by WASI",
   "license": "Apache-2.0",
   "keywords": [

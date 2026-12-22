@@ -116,7 +116,7 @@ pnpm dev
 
 <summary>对比官方 Playground v2</summary>
 
-![Playground v2 的 LSP Worker 和编译 Worker 如何接收项目文件](docs/playground-v2.svg)
+![Playground 链路](docs/playground-v2.svg)
 
 </details>
 
