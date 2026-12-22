@@ -4,7 +4,7 @@
 
 ## 运行示例
 
-从源码构建需要 Node 26、pnpm 11、Go 1.27（或允许自动下载工具链的 Go）、curl 和 tar。首次构建会下载并校验 TypeScript 源码及 Go 依赖。使用已打包的 npm 文件时无需 Go。
+从源码构建需要 Node 26（含 npm）、pnpm 11、Go 1.27（或允许自动下载工具链的 Go）。pnpm 安装时会拉取锁定提交的 `@typescript/repo` 并应用补丁，首次构建时 Go 会下载所需依赖。使用已打包的 npm 文件时无需 Go。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -140,7 +140,7 @@ const print: ContentMapper = {
 
 ## 实现与边界
 
-- 从 TypeScript 7.1.2 的 [gitHead](https://github.com/microsoft/typescript-go/tree/715a8bf8d11b6ffac48be74167ea8caefa09e7a7) 构建 `GOOS=wasip1 GOARCH=wasm` reactor。上游 WASI 入口未实现 LSP 子进程启动。本包增加内存消息通道、共享文件系统访问和初始化导出名适配，使用上游 LSP 服务、Content Mapper 主机、位置映射和类型检查器。版本与 `typescript/wasm` 严格匹配。
+- 从 TypeScript 7.1.2 的 [gitHead](https://github.com/microsoft/typescript-go/tree/715a8bf8d11b6ffac48be74167ea8caefa09e7a7) 构建 `GOOS=wasip1 GOARCH=wasm` reactor。上游 WASI 入口未实现 LSP 子进程启动。补丁只增加内存消息通道和共享文件系统访问。本包使用上游 LSP 服务、Content Mapper 主机、位置映射和类型检查器。版本与 `typescript/wasm` 严格匹配。
 - `scripts/adapters.ts` 在构建时从锁定版本生成浏览器适配器。Vue 使用官方转换入口与 WASI AST，MDX 调用官方请求实现，Svelte 保留官方服务的请求处理函数与 svelte2tsx 的 TS7 路径。适配器覆盖 Node 的 stdio、模块发现、文件读取与调度逻辑。更新版本时需要重新检查这些内部接口。
 - `runExternalCode` 允许 TypeScript 启用 Mapper。WASI 通道只分发至宿主提供的 Mapper，不能执行任意命令。仅注册可信代码。浏览器示例不加载磁盘插件、外部 MDX 插件或可执行的 svelte.config.js。Svelte 使用内置的 Svelte 5 编译器与默认配置。
 - MDX 在 `{product.}` 等未输入完的表达式上可能返回空映射。适配器在这种情况下用等长空格重试官方转换，并在逐字映射中还原句点。其他语法错误仍由官方 Mapper 报告。

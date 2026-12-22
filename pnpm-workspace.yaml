@@ -24,3 +24,16 @@ minimumReleaseAgeExclude:
   - "@typescript/typescript-win32-x64@7.1.2"
   - "@vue/content-mapper@4.0.0-alpha.13"
   - typescript@7.1.2
+
+packageExtensions:
+  "@typescript/repo":
+    dependencies:
+      adm-zip: ^0.6.1
+      binaryen: ^132.0.0
+      chokidar: ^6.0.0
+      hereby: ^1.15.2
+      tar: ^7.5.23
+patchedDependencies:
+  "@typescript/repo@0.0.0": patches/@typescript__repo@0.0.0.patch
+
+shellEmulator: true
