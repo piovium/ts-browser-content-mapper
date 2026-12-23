@@ -6,6 +6,7 @@ import {
 } from "typescript/wasm";
 import type { MapperConnection } from "./protocol.js";
 export type * from "./protocol.js";
+export { connectAPI } from "./api.js";
 
 export interface MapperHost {
   cwd: string;
@@ -39,6 +40,8 @@ export interface ServerOptions {
 }
 
 export interface LanguageServer {
+  /** After LSP initialization, open a private channel for one connectAPI client. */
+  initializeAPIConnection(): string;
   /** Forward a JSON-RPC message from an LSP client. */
   send(message: unknown): void;
   /** Change the backing file system and notify the LSP server. Use didChange for open buffers. */
@@ -47,6 +50,8 @@ export interface LanguageServer {
 }
 
 interface Reactor extends WasmReactorExports {
+  browser_open_api(): number;
+  browser_close_api(id: number): void;
   browser_start(length: number): number;
   browser_send(length: number, channel: number): number;
   browser_poll(): number;
@@ -55,6 +60,7 @@ interface Reactor extends WasmReactorExports {
 interface BridgeEvent {
   channel: number;
   package?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Each mapper method accepts different JSON-RPC parameters.
   message?: { id?: string | number; method: string; params: any };
   closed?: boolean;
   error?: string;
@@ -171,10 +177,33 @@ export async function createLanguageServer(
     if (!disposed && id !== undefined) send(response, channel);
   }
 
+  const sessions = new Map<number, BroadcastChannel>();
+
+  function closeSession(id: number, port: BroadcastChannel) {
+    sessions.delete(id);
+    port.postMessage(null);
+    port.close();
+    wasm.browser_close_api(id);
+  }
+
+  function initializeAPIConnection() {
+    if (disposed) throw new Error("Language server disposed");
+    check(wasm.browser_open_api());
+    const id = Number(read());
+    const port = new BroadcastChannel(crypto.randomUUID());
+    sessions.set(id, port);
+    port.onmessage = ({ data }) => {
+      if (!data) return closeSession(id, port);
+      send(data, id);
+    };
+    return port.name;
+  }
+
   function dispose() {
     if (disposed) return;
     disposed = true;
     clearTimeout(timer);
+    for (const [id, port] of sessions) closeSession(id, port);
     for (const mapper of connections.values()) mapper.dispose?.();
     connections.clear();
     api.close();
@@ -196,7 +225,11 @@ export async function createLanguageServer(
       for (const event of events) {
         if (event.closed) return dispose();
         if (event.error) throw new Error(event.error);
-        if (event.channel) void dispatch(event).catch(fatal);
+        const port = sessions.get(event.channel);
+        if (port) {
+          if (event.message) port.postMessage(event.message);
+          else closeSession(event.channel, port);
+        } else if (event.channel) void dispatch(event).catch(fatal);
         else options.postMessage(event.message);
       }
       // WASI reactor timers (diagnostic debounce, cancellation) need periodic
@@ -243,6 +276,7 @@ export async function createLanguageServer(
     throw error;
   }
   return {
+    initializeAPIConnection,
     send: (message) => send(message),
     updateFiles(changes) {
       if (disposed) throw new Error("Language server disposed");

@@ -89,7 +89,7 @@ async function start() {
         root: [
           [/^#+ .*/, "heading"],
           [/<\/?[\w-]+/, "tag"],
-          [/\/?\>/, "tag"],
+          [/\/?>/, "tag"],
           [/'[^']*'|"[^"]*"/, "string"],
           [
             /\b(const|export|import|from|interface|lang|setup|class)\b/,

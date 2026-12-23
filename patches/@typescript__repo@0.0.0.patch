@@ -1,9 +1,9 @@
 diff --git a/tsc/cmd/tsc/browser_wasip1.go b/tsc/cmd/tsc/browser_wasip1.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..79cf071c68f4f1a982f41b70955145e9d57050ab
+index 0000000000000000000000000000000000000000..a9c88db585cc97feec9119915b4af38ed4fe8ad0
 --- /dev/null
 +++ b/tsc/cmd/tsc/browser_wasip1.go
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,225 @@
 +//go:build wasip1
 +
 +// Added to TypeScript 7.1's cmd/tsc. The compiler, LSP implementation and
@@ -18,7 +18,9 @@ index 0000000000000000000000000000000000000000..79cf071c68f4f1a982f41b70955145e9
 +	"os"
 +	"sync"
 +
++	"github.com/microsoft/TypeScript/tsc/internal/api"
 +	"github.com/microsoft/TypeScript/tsc/internal/bundled"
++	"github.com/microsoft/TypeScript/tsc/internal/ipc"
 +	"github.com/microsoft/TypeScript/tsc/internal/json"
 +	"github.com/microsoft/TypeScript/tsc/internal/jsonrpc"
 +	"github.com/microsoft/TypeScript/tsc/internal/lsp"
@@ -35,12 +37,14 @@ index 0000000000000000000000000000000000000000..79cf071c68f4f1a982f41b70955145e9
 +}
 +
 +type bridge struct {
-+	mu    sync.Mutex
-+	in    []*lsproto.Message
-+	wake  *sync.Cond
-+	out   []event
-+	next  int
-+	pipes map[int]*jsonrpc.Writer
++	server   *lsp.Server
++	sessions map[int]endpoint
++	mu       sync.Mutex
++	in       []*lsproto.Message
++	wake     *sync.Cond
++	out      []event
++	next     int
++	pipes    map[int]*jsonrpc.Writer
 +}
 +
 +var host *bridge
@@ -87,6 +91,11 @@ index 0000000000000000000000000000000000000000..79cf071c68f4f1a982f41b70955145e9
 +	if len(command) != 2 || command[0] != "browser" {
 +		return nil, fmt.Errorf("only registered browser content mappers are supported")
 +	}
++	pipe, _ := b.openPipe(command[1])
++	return pipe, nil
++}
++
++func (b *bridge) openPipe(name string) (endpoint, int) {
 +	requests, stdin := io.Pipe()
 +	stdout, responses := io.Pipe()
 +	b.mu.Lock()
@@ -103,14 +112,46 @@ index 0000000000000000000000000000000000000000..79cf071c68f4f1a982f41b70955145e9
 +			if err != nil {
 +				break
 +			}
-+			b.queue(event{Channel: id, Package: command[1], Message: data})
++			b.queue(event{Channel: id, Package: name, Message: data})
 +		}
 +		b.mu.Lock()
 +		delete(b.pipes, id)
 +		b.mu.Unlock()
 +		b.queue(event{Channel: id})
 +	}()
-+	return endpoint{stdout, stdin}, nil
++	return endpoint{stdout, stdin}, id
++}
++
++// Use the same session and async JSON-RPC protocol as native API pipes.
++// Running on a goroutine lets the host continue servicing mapper requests.
++//
++//go:wasmexport browser_open_api
++func browserOpenAPI() uint32 {
++	return guarded("opening API session", 0, 0, func() uint32 {
++		if host == nil || host.server.Session() == nil {
++			return fail("initialize the language server before opening an API session")
++		}
++		session := api.NewLSPSession(host.server.Session(), nil)
++		pipe, id := host.openPipe("")
++		host.sessions[id] = pipe
++		conn := ipc.NewAsyncConn(pipe, session)
++		session.SetConnection(conn)
++		go func() {
++			defer session.Close()
++			defer pipe.Close()
++			_ = conn.Run(context.Background())
++		}()
++		setResponse([]byte(fmt.Sprint(id)))
++		return statusOK
++	})
++}
++
++//go:wasmexport browser_close_api
++func browserCloseAPI(id int32) {
++	if pipe, ok := host.sessions[int(id)]; ok {
++		delete(host.sessions, int(id))
++		_ = pipe.Close()
++	}
 +}
 +
 +//go:wasmexport browser_start
@@ -127,6 +168,8 @@ index 0000000000000000000000000000000000000000..79cf071c68f4f1a982f41b70955145e9
 +			FS:  bundled.WrapFS(reactor.BrowserFS()), DefaultLibraryPath: bundled.LibPath(),
 +			Spawn: host.spawn, NpmInstall: getNpmInstall(),
 +		})
++		host.server = server
++		host.sessions = make(map[int]endpoint)
 +		go func() {
 +			if err := server.Run(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
 +				host.queue(event{Error: err.Error()})

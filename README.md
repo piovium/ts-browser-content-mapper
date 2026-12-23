@@ -65,6 +65,26 @@ client.registerFeature({
 await client.start();
 ```
 
+## 在另一个 Worker 中访问语言服务器的 SDK
+
+LSP 初始化后，在 TS Worker 调用 `server.initializeAPIConnection()`，把返回的通道名传给同源的另一个 Worker。每个客户端独占一个通道，断开后重新申请。下面的例子读取编辑器里尚未保存的内容。
+
+```ts
+import { connectAPI } from "@gytx-ai-slops/ts-browser-content-mapper";
+
+async function readSource(pipe: string, path: string) {
+  await using api = connectAPI(pipe);
+  await using snapshot = await api.getCurrentLanguageServerSnapshot({
+    ensurePrograms: true,
+  });
+  const project = await snapshot.getDefaultProjectForFile(path);
+  const file = await project?.program.getSourceFile(path);
+  return file?.originalText ?? file?.text;
+}
+```
+
+多次查询可以复用同一个 `api`，每次用完快照调用 `snapshot.dispose()`，客户端退出时调用 `api.close()`。这里使用 `typescript/async` 的 LSP 会话。Mapper 内的 `host.api` 仍是独立的同步 Reactor 会话。JS 和 WASM 需要来自同一版本的包。
+
 ## 接入自定义 DSL
 
 导出符合 `ContentMapper` 的对象，把它加入 `mappers`，并在项目的顶层 `contentMappers` 配置中填写对应包名与扩展名。下面的例子把以 `print ` 开头的单行表达式映射成 TypeScript。

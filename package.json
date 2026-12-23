@@ -1,6 +1,6 @@
 {
   "name": "@gytx-ai-slops/ts-browser-content-mapper",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "TypeScript 7.1 language server and content mappers for browser workers, powered by WASI",
   "license": "Apache-2.0",
   "keywords": [
@@ -49,6 +49,7 @@
     "@codingame/monaco-vscode-files-service-override": "41.0.0",
     "@codingame/monaco-vscode-languages-service-override": "41.0.0",
     "@mdx-js/content-mapper": "0.1.0",
+    "@prettier/plugin-oxc": "^0.2.5",
     "@sveltejs/ts-content-mapper": "0.2.1",
     "@types/node": "^26.0.0",
     "@types/path-browserify": "^1.0.3",

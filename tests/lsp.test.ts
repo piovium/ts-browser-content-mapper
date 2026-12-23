@@ -13,6 +13,7 @@ import type {
   Position,
 } from "vscode-languageclient/browser";
 import {
+  connectAPI,
   createLanguageServer,
   type ContentMapper,
 } from "@gytx-ai-slops/ts-browser-content-mapper";
@@ -31,14 +32,14 @@ interface DocumentResults {
 async function connect(
   t: TestContext,
   files: Record<string, string>,
-  mapper: ContentMapper,
+  mapper?: ContentMapper,
 ) {
   let id = 0;
   const pending = new Map<number, PromiseWithResolvers<unknown>>();
   const server = await createLanguageServer({
     files,
     wasm,
-    mappers: [mapper],
+    mappers: mapper ? [mapper] : [],
     postMessage(message) {
       const rpc = message as RequestMessage | ResponseMessage;
       if (rpc.id == null) return;
@@ -219,4 +220,27 @@ test("rejects duplicate mappers and non-normalized file names", async () => {
     createLanguageServer({ ...options, files: { "../escape": "" } }),
     /POSIX/,
   );
+});
+
+test("API sessions read the live LSP overlay and can reconnect", async (t) => {
+  const { server, notify } = await connect(t, {
+    "a.ts": "const disk = 1;",
+    "tsconfig.json": "{}",
+  });
+  const text = "const unsaved = 2;";
+  notify("textDocument/didOpen", {
+    textDocument: {
+      uri: rootUri + "/a.ts",
+      languageId: "typescript",
+      text,
+      version: 1,
+    },
+  });
+  for (let i = 0; i < 2; i++) {
+    await using api = connectAPI(server.initializeAPIConnection());
+    await using snapshot = await api.getCurrentLanguageServerSnapshot();
+    const project = await snapshot.getDefaultProjectForFile("/workspace/a.ts");
+    const file = await project?.program.getSourceFile("/workspace/a.ts");
+    assert.equal(file?.text, text);
+  }
 });
