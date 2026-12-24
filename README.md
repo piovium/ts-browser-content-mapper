@@ -1,6 +1,6 @@
 # ts-browser-content-mapper
 
-在浏览器 Worker 中运行 TypeScript 7.1.2 语言服务器 + JS 实现的 Content Mapper Server，从而支持浏览器 DSL 编辑体验。 
+在浏览器 Worker 中运行 TypeScript 7.1.2 语言服务器 + JS 实现的 Content Mapper Server，从而支持浏览器 DSL 编辑体验。
 
 ## 接入方式
 
@@ -24,10 +24,13 @@ export default await createLanguageServer({
   wasm,
   files: { ...typeFiles, ...sourceFiles() },
   mappers: [vue, mdx, svelte],
+  enableAPI: true,
   onMapperError: (name, method, error) => console.error(name, method, error),
   postMessage: (message) => self.postMessage(message),
 });
 ```
+
+`enableAPI` 默认关闭，LSP 消息直接转发。开启后，客户端可以通过调用 `.initializeAPIConnection` 或发送 `typescript/initializeAPIConnection` 申请 SDK 通道，服务端也会同步 LSP 文件改动到 SDK 虚拟文件系统。
 
 `files` 是路径到文本的映射，用以初始化 TypeScript LSP 的文件系统，可存放 tsconfig、DTS 和源文件等：
 
@@ -67,7 +70,13 @@ await client.start();
 
 ## 在另一个 Worker 中访问语言服务器的 SDK
 
-LSP 初始化后，在 TS Worker 调用 `server.initializeAPIConnection()`，把返回的通道名传给同源的另一个 Worker。每个客户端独占一个通道，断开后重新申请。下面的例子读取编辑器里尚未保存的内容。
+设置 `enableAPI: true` 后，客户端可在 LSP 初始化完成后通过自定义请求申请通道，把返回的通道名传给同源的另一个 Worker。
+
+```ts
+const { pipe } = await client.sendRequest<{ pipe: string }>(
+  "typescript/initializeAPIConnection",
+);
+```
 
 ```ts
 import { connectAPI } from "@gytx-ai-slops/ts-browser-content-mapper";

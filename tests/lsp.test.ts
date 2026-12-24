@@ -79,7 +79,7 @@ async function connect(
   });
   assert.equal(init.capabilities.positionEncoding, "utf-16");
   notify("initialized", {});
-  return { notify, request, server };
+  return { notify, request, server, capabilities: init.capabilities };
 }
 
 for (const lang of frameworks) {
@@ -211,7 +211,8 @@ test(
 
 test("rejects duplicate mappers and non-normalized file names", async () => {
   const options = { wasm, files: {}, mappers: [], postMessage() {} };
-  const { default: mapper } = await import("@gytx-ai-slops/ts-browser-content-mapper/mdx");
+  const { default: mapper } =
+    await import("@gytx-ai-slops/ts-browser-content-mapper/mdx");
   await assert.rejects(
     createLanguageServer({ ...options, mappers: [mapper, mapper] }),
     /Duplicate/,
@@ -220,6 +221,34 @@ test("rejects duplicate mappers and non-normalized file names", async () => {
     createLanguageServer({ ...options, files: { "../escape": "" } }),
     /POSIX/,
   );
+});
+
+test("LSP clients cannot open SDK sessions by default", async (t) => {
+  const { capabilities, request } = await connect(t, { "tsconfig.json": "{}" });
+  assert.partialDeepStrictEqual(capabilities.textDocumentSync, { save: true });
+  await assert.rejects(
+    request("typescript/initializeAPIConnection"),
+    /InvalidRequest/,
+  );
+});
+
+test("early SDK requests return a JSON-RPC error through postMessage", async (t) => {
+  const messages: unknown[] = [];
+  const server = await createLanguageServer({
+    wasm,
+    files: {},
+    mappers: [],
+    enableAPI: true,
+    postMessage: (message) => messages.push(message),
+  });
+  t.after(() => server.dispose());
+  const method = "typescript/initializeAPIConnection";
+  server.send({ jsonrpc: "2.0", method });
+  assert.deepEqual(messages, []);
+  server.send({ jsonrpc: "2.0", method, id: "early" });
+  assert.partialDeepStrictEqual(messages, [
+    { jsonrpc: "2.0", id: "early", error: { code: -32603 } },
+  ]);
 });
 
 test("API sessions read the live LSP overlay and can reconnect", async (t) => {

@@ -10,6 +10,7 @@ export default await createLanguageServer({
   wasm,
   files: { ...typeFiles, ...sourceFiles() },
   mappers: [vue, mdx, svelte],
+  enableAPI: true,
   onMapperError: (name, method, error) => console.error(name, method, error),
   postMessage: (message) => self.postMessage(message),
 });
